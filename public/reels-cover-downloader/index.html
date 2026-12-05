@@ -6,9 +6,10 @@
   <title>Reels Cover Downloader — vidhak</title>
   <meta
     name="description"
-    content="Download high-resolution Facebook Reels and Instagram Reels cover images and video thumbnails in one click. Fast, free, no watermark."
+    content="Preview and download high-resolution Facebook Reels and Instagram Reels cover images and video thumbnails in one click. Fast, free, no watermark."
   />
   <link rel="stylesheet" href="/t/styles.css" />
+  <!-- Paste your Google AdSense script tag here once approved -->
 </head>
 <body>
   <div class="page-shell">
@@ -110,11 +111,44 @@
           <p>Works with public Reels, Watch videos, and posts. Private accounts, Stories, or age-gated links require login and cannot be fetched.</p>
         </article>
       </section>
+
+      <section class="editorial-section" aria-label="Guide and FAQ">
+        <div class="editorial-block">
+          <h2>How to Save a Reel Cover Image</h2>
+          <ol class="steps-list">
+            <li>Open the public Instagram Reel, Facebook Reel, or Facebook Watch video and copy its share link.</li>
+            <li>Paste the link into the input above and click <strong>Get Cover</strong>.</li>
+            <li>Preview the extracted cover dimensions and click <strong>Download Cover</strong> to save the clean image file.</li>
+          </ol>
+        </div>
+
+        <div class="editorial-block">
+          <h2>Frequently Asked Questions</h2>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>Why is there no play button on the downloaded cover?</summary>
+              <p>Standard social link previews often composite a play icon over the thumbnail. Vidhak extracts the underlying poster and cover image metadata first so you get the clean image whenever available.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What resolution are the covers?</summary>
+              <p>The tool returns the highest-resolution cover candidate exposed by the public post, typically 1080×1920 or 720×1280 for vertical Reels.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Can I fetch covers from private accounts or Stories?</summary>
+              <p>No. Only publicly accessible Reels, Watch videos, and posts can be previewed. Private, friends-only, or age-restricted links require authentication and are not supported.</p>
+            </details>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="footer">
-      <span>vidhak — Creator Utilities</span>
-      <span>Built for creators · No tracking · No watermarks</span>
+      <span>vidhak — Creator Utilities · Public Metadata Preview</span>
+      <div class="footer-links">
+        <a href="/t/" class="nav-link">All Tools</a>
+        <a href="https://vidhak.com/ai-video-editor/" class="nav-link">AI Video Editor</a>
+        <a href="https://vidhak.com/" class="nav-link">vidhak.com</a>
+      </div>
     </footer>
   </div>
 
