@@ -1,0 +1,10 @@
+{
+  "name": "vidhak-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Social cover and thumbnail downloader (Facebook & Instagram Reels covers first) deployed at vidhak.com/t/",
+  "scripts": {
+    "test": "node --test tests/extract.test.mjs"
+  }
+}
