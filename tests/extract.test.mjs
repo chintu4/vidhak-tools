@@ -107,6 +107,10 @@ test('Worker redirects /t to /t/ and validates API requests', async () => {
   assert.equal(redirectRes.status, 301);
   assert.equal(redirectRes.headers.get('Location'), 'https://vidhak.com/t/');
 
+  const toolRedirectRes = await worker.fetch(new Request('https://vidhak.com/t/future-tool'));
+  assert.equal(toolRedirectRes.status, 301);
+  assert.equal(toolRedirectRes.headers.get('Location'), 'https://vidhak.com/t/future-tool/');
+
   const badExtract = await worker.fetch(
     new Request('https://vidhak.com/t/api/extract', {
       method: 'POST',

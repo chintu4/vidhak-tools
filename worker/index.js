@@ -421,8 +421,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Normalize /t and /t/<tool-name> trailing slashes
-    if (url.pathname === '/t' || url.pathname === '/t/reels-cover-downloader') {
+    // Normalize /t and any /t/<tool-name> path without a file extension to a trailing slash
+    if (
+      !url.pathname.startsWith('/t/api/') &&
+      !url.pathname.endsWith('/') &&
+      !/\.[a-zA-Z0-9]+$/.test(url.pathname)
+    ) {
       return Response.redirect(`${url.origin}${url.pathname}/${url.search}`, 301);
     }
 
