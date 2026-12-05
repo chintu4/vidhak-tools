@@ -52,16 +52,16 @@ test('parseSocialUrl rejects empty, invalid, and unsupported URLs', () => {
   assert.equal(parseSocialUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ').ok, false);
 });
 
-test('extractCoversFromHtml extracts Instagram OG, image_versions2, and embed covers', () => {
+test('extractCoversFromHtml ranks clean image_versions2 above og:image and extracts metadata', () => {
   const html = `
     <html>
       <head>
         <meta property="og:title" content="Creator Reel Title &amp; More" />
-        <meta property="og:image" content="https://scontent.cdninstagram.com/v/cover1.jpg?a=1&amp;b=2" />
+        <meta property="og:image" content="https://scontent.cdninstagram.com/v/cover_og.jpg?a=1&amp;b=2" />
       </head>
       <body>
         <script>
-          {"owner":{"username":"vidhak_creator"},"image_versions2":{"candidates":[{"width":1080,"height":1920,"url":"https:\\/\\/scontent.cdninstagram.com\\/v\\/cover2.jpg?x=1\\u0026y=2"}]}}
+          {"owner":{"username":"vidhak_creator"},"image_versions2":{"candidates":[{"width":640,"height":1136,"url":"https:\\/\\/scontent.cdninstagram.com\\/v\\/cover_small.jpg"},{"width":1080,"height":1920,"url":"https:\\/\\/scontent.cdninstagram.com\\/v\\/cover_hd.jpg?x=1\\u0026y=2"}]}}
         </script>
       </body>
     </html>
@@ -69,28 +69,28 @@ test('extractCoversFromHtml extracts Instagram OG, image_versions2, and embed co
   const res = extractCoversFromHtml(html, 'instagram');
   assert.equal(res.title, 'Creator Reel Title & More');
   assert.equal(res.author, '@vidhak_creator');
-  assert.equal(res.covers.length, 2);
-  assert.equal(res.covers[0].url, 'https://scontent.cdninstagram.com/v/cover1.jpg?a=1&b=2');
-  assert.equal(res.covers[1].url, 'https://scontent.cdninstagram.com/v/cover2.jpg?x=1&y=2');
-  assert.equal(res.covers[1].width, 1080);
-  assert.equal(res.covers[1].height, 1920);
+  assert.equal(res.covers.length, 3);
+  assert.equal(res.covers[0].url, 'https://scontent.cdninstagram.com/v/cover_hd.jpg?x=1&y=2');
+  assert.equal(res.covers[0].width, 1080);
+  assert.equal(res.covers[0].height, 1920);
+  assert.equal(res.covers[2].url, 'https://scontent.cdninstagram.com/v/cover_og.jpg?a=1&b=2');
 });
 
-test('extractCoversFromHtml extracts Facebook preferred_thumbnail and deduplicates', () => {
+test('extractCoversFromHtml prioritizes clean Facebook preferred_thumbnail over lookaside/crawler og:image', () => {
   const html = `
     <html>
       <head>
-        <meta property="og:image" content="https://scontent.xx.fbcdn.net/v/thumb.jpg?oe=1&amp;oh=2" />
+        <meta property="og:image" content="https://lookaside.fbsbx.com/platform/crawler/thumb_with_play.jpg" />
       </head>
       <script>
-        {"preferred_thumbnail":{"image":{"uri":"https:\\/\\/scontent.xx.fbcdn.net\\/v\\/thumb.jpg?oe=1\\u0026oh=2"}},"thumbnailUrl":"https:\\/\\/scontent.xx.fbcdn.net\\/v\\/thumb_hd.jpg"}
+        {"preferred_thumbnail":{"image":{"uri":"https:\\/\\/scontent.xx.fbcdn.net\\/v\\/clean_thumb.jpg?oe=1\\u0026oh=2"}},"thumbnailUrl":"https:\\/\\/scontent.xx.fbcdn.net\\/v\\/clean_thumb_hd.jpg"}
       </script>
     </html>
   `;
-  const res = extractCoversFromHtml(html, 'facebook');
+  const res = extractCoversFromHtml(html, 'facebook', { isCrawlerFetch: true });
   assert.equal(res.covers.length, 2);
-  assert.equal(res.covers[0].url, 'https://scontent.xx.fbcdn.net/v/thumb.jpg?oe=1&oh=2');
-  assert.equal(res.covers[1].url, 'https://scontent.xx.fbcdn.net/v/thumb_hd.jpg');
+  assert.equal(res.covers[0].url, 'https://scontent.xx.fbcdn.net/v/clean_thumb.jpg?oe=1&oh=2');
+  assert.equal(res.covers[1].url, 'https://scontent.xx.fbcdn.net/v/clean_thumb_hd.jpg');
 });
 
 test('isAllowedImageHost permits Meta CDNs and blocks SSRF hosts', () => {

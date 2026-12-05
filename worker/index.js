@@ -18,6 +18,9 @@ const FACEBOOK_HOSTS = new Set([
   'www.fb.com',
 ]);
 
+const DESKTOP_CHROME_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
 export function parseSocialUrl(rawInput) {
   if (!rawInput || typeof rawInput !== 'string') {
     return { ok: false, error: 'Please paste a Facebook or Instagram URL.' };
@@ -143,6 +146,18 @@ export function isAllowedImageHost(hostname) {
   );
 }
 
+function isLikelyOverlayOrCrawlerUrl(url) {
+  const lower = url.toLowerCase();
+  return (
+    lower.includes('lookaside.fbsbx.com') ||
+    lower.includes('lookaside.instagram.com') ||
+    lower.includes('/platform/crawler/') ||
+    lower.includes('play_button') ||
+    lower.includes('play_icon') ||
+    lower.includes('rsrc.php')
+  );
+}
+
 function getMetaTag(html, attrName, attrValue) {
   const re1 = new RegExp(
     `<meta[^>]+${attrName}=["']${attrValue}["'][^>]+content=["']([^"']+)["']`,
@@ -156,37 +171,58 @@ function getMetaTag(html, attrName, attrValue) {
   return m ? decodeHtmlEntities(m[1]) : null;
 }
 
-export function extractCoversFromHtml(html, platform) {
+export function extractCoversFromHtml(html, platform, options = {}) {
   if (!html || typeof html !== 'string') {
     return { covers: [], title: null, author: null };
   }
 
-  const candidates = [];
+  const { isCrawlerFetch = false } = options;
+  const cleanCandidates = [];
+  const fallbackCandidates = [];
   const seen = new Set();
 
-  const addCandidate = (rawUrl, label, width = null, height = null) => {
+  const addCandidate = (rawUrl, label, width = null, height = null, { fallbackOnly = false } = {}) => {
     const url = decodeEscapedUrl(rawUrl);
     if (!url || !url.startsWith('http')) return;
     if (url.includes('static.cdninstagram.com/rsrc.php') || url.includes('rsrc.php')) return;
     if (seen.has(url)) return;
     seen.add(url);
-    candidates.push({ url, label, width, height });
+
+    const item = { url, label, width, height };
+    if (fallbackOnly || isLikelyOverlayOrCrawlerUrl(url)) {
+      fallbackCandidates.push(item);
+    } else {
+      cleanCandidates.push(item);
+    }
   };
 
-  // 1. Open Graph / Twitter meta tags
-  const ogImage = getMetaTag(html, 'property', 'og:image') || getMetaTag(html, 'property', 'og:image:secure_url');
-  const twImage = getMetaTag(html, 'name', 'twitter:image');
-  if (ogImage) addCandidate(ogImage, 'Primary Cover (OG)');
-  if (twImage) addCandidate(twImage, 'Twitter Card Cover');
+  // 1. Instagram image_versions2 candidates with dimensions (cleanest, highest-res first)
+  const versionsBlock = html.match(/"image_versions2"\s*:\s*\{\s*"candidates"\s*:\s*\[([^\]]+)\]/);
+  if (versionsBlock) {
+    const versionItems = [];
+    const itemRe = /"width"\s*:\s*(\d+)[^}]*?"height"\s*:\s*(\d+)[^}]*?"url"\s*:\s*"([^"]+)"/g;
+    let m;
+    while ((m = itemRe.exec(versionsBlock[1])) !== null) {
+      versionItems.push({
+        width: Number(m[1]),
+        height: Number(m[2]),
+        url: m[3],
+      });
+    }
+    versionItems.sort((a, b) => b.width * b.height - a.width * a.height);
+    for (const v of versionItems) {
+      addCandidate(v.url, `${v.width}×${v.height} Cover`, v.width, v.height);
+    }
+  }
 
-  // 2. JSON-embedded high-res cover / thumbnail URLs
+  // 2. Clean JSON-embedded cover / poster / thumbnail URLs (no play button overlay)
   const jsonUrlPatterns = [
-    { re: /"preferred_thumbnail"\s*:\s*\{\s*"image"\s*:\s*\{\s*"uri"\s*:\s*"([^"]+)"/g, label: 'Preferred Thumbnail' },
+    { re: /"preferred_thumbnail"\s*:\s*\{\s*"image"\s*:\s*\{\s*"uri"\s*:\s*"([^"]+)"/g, label: 'Clean Reel Cover' },
+    { re: /"cover_frame_url"\s*:\s*"([^"]+)"/g, label: 'Reel Cover Frame' },
+    { re: /"display_url"\s*:\s*"([^"]+)"/g, label: 'Full Display Cover' },
     { re: /"thumbnailImage"\s*:\s*\{\s*"uri"\s*:\s*"([^"]+)"/g, label: 'Video Thumbnail' },
     { re: /"thumbnailUrl"\s*:\s*"([^"]+)"/g, label: 'Video Poster' },
     { re: /"thumbnail_src"\s*:\s*"([^"]+)"/g, label: 'Thumbnail Source' },
-    { re: /"display_url"\s*:\s*"([^"]+)"/g, label: 'Full Display Cover' },
-    { re: /"cover_frame_url"\s*:\s*"([^"]+)"/g, label: 'Reel Cover Frame' },
   ];
 
   for (const { re, label } of jsonUrlPatterns) {
@@ -196,17 +232,12 @@ export function extractCoversFromHtml(html, platform) {
     }
   }
 
-  // 3. Instagram image_versions2 candidates with dimensions
-  const versionsBlock = html.match(/"image_versions2"\s*:\s*\{\s*"candidates"\s*:\s*\[([^\]]+)\]/);
-  if (versionsBlock) {
-    const itemRe = /"width"\s*:\s*(\d+)[^}]*?"height"\s*:\s*(\d+)[^}]*?"url"\s*:\s*"([^"]+)"/g;
-    let m;
-    while ((m = itemRe.exec(versionsBlock[1])) !== null) {
-      addCandidate(m[3], `${m[1]}×${m[2]} Cover`, Number(m[1]), Number(m[2]));
-    }
+  // 3. HTML <video poster="..."> and Instagram embed <img> (clean, no play button)
+  const posterMatch = html.match(/<video[^>]+poster=["']([^"']+)["']/i);
+  if (posterMatch) {
+    addCandidate(decodeHtmlEntities(posterMatch[1]), 'Video Poster');
   }
 
-  // 4. Instagram embed image tag
   if (platform === 'instagram') {
     const embedImg = html.match(/<img[^>]+class=["'][^"']*EmbeddedMediaImage[^"']*["'][^>]+src=["']([^"']+)["']/i);
     if (embedImg) {
@@ -214,8 +245,24 @@ export function extractCoversFromHtml(html, platform) {
     }
   }
 
+  // 4. Open Graph / Twitter meta tags
+  // Note: Meta crawler fetches (facebookexternalhit) often bake a play button into og:image.
+  // Keep og:image as fallback-only when fetched as a crawler, or after clean JSON covers.
+  const ogImage = getMetaTag(html, 'property', 'og:image') || getMetaTag(html, 'property', 'og:image:secure_url');
+  const twImage = getMetaTag(html, 'name', 'twitter:image');
+  if (ogImage) {
+    addCandidate(ogImage, isCrawlerFetch ? 'OG Preview (may include play icon)' : 'Open Graph Cover', null, null, {
+      fallbackOnly: isCrawlerFetch,
+    });
+  }
+  if (twImage) {
+    addCandidate(twImage, 'Twitter Card Cover', null, null, {
+      fallbackOnly: isCrawlerFetch,
+    });
+  }
+
   // 5. Fallback: any scontent / cdninstagram image URL in HTML if nothing else matched
-  if (candidates.length === 0) {
+  if (cleanCandidates.length === 0 && fallbackCandidates.length === 0) {
     const fallbackRe = /https?:\\?\/\\?\/[^"'\s<>]+?(?:fbcdn\.net|cdninstagram\.com)[^"'\s<>]+?\.(?:jpg|jpeg|png|webp)[^"'\s<>]*/gi;
     let m;
     let count = 0;
@@ -224,6 +271,8 @@ export function extractCoversFromHtml(html, platform) {
       count += 1;
     }
   }
+
+  const covers = cleanCandidates.length > 0 ? cleanCandidates : fallbackCandidates;
 
   const title =
     getMetaTag(html, 'property', 'og:title') ||
@@ -236,7 +285,7 @@ export function extractCoversFromHtml(html, platform) {
     author = `@${authorMatch[1]}`;
   }
 
-  return { covers: candidates, title, author };
+  return { covers, title, author };
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
@@ -249,117 +298,113 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
   }
 }
 
-async function extractInstagram(parsed) {
-  const urlsToTry = [];
-  if (parsed.id) {
-    urlsToTry.push({
-      url: `https://www.instagram.com/${parsed.kind === 'reel' ? 'reel' : 'p'}/${parsed.id}/embed/captioned/`,
-      ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-    });
-  }
-  urlsToTry.push({
-    url: parsed.canonicalUrl,
-    ua: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
-  });
-  urlsToTry.push({
-    url: parsed.canonicalUrl,
-    ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-  });
+async function runExtractionAttempts(attempts, platform) {
+  let cleanCovers = [];
+  let fallbackCovers = [];
+  let title = null;
+  let author = null;
 
-  let bestResult = { covers: [], title: null, author: null };
-
-  for (const attempt of urlsToTry) {
+  for (const attempt of attempts) {
+    if (attempt.onlyIfEmpty && (cleanCovers.length > 0 || fallbackCovers.length > 0)) {
+      break;
+    }
     try {
       const res = await fetchWithTimeout(attempt.url, {
         headers: {
           'User-Agent': attempt.ua,
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.9',
+          ...(attempt.extraHeaders || {}),
         },
       });
       if (!res.ok) continue;
       const html = await res.text();
-      const extracted = extractCoversFromHtml(html, 'instagram');
+      const extracted = extractCoversFromHtml(html, platform, {
+        isCrawlerFetch: Boolean(attempt.isCrawlerFetch),
+      });
+      if (extracted.title && !title) title = extracted.title;
+      if (extracted.author && !author) author = extracted.author;
+
       if (extracted.covers.length > 0) {
-        bestResult = {
-          covers: [...bestResult.covers, ...extracted.covers],
-          title: bestResult.title || extracted.title,
-          author: bestResult.author || extracted.author,
-        };
-        if (bestResult.covers.length >= 2) break;
+        if (attempt.isCrawlerFetch) {
+          fallbackCovers.push(...extracted.covers);
+        } else {
+          cleanCovers.push(...extracted.covers);
+        }
       }
+      if (cleanCovers.length >= 2) break;
     } catch {
       // Try next strategy
     }
   }
 
-  // Deduplicate merged covers
+  const combined = cleanCovers.length > 0 ? cleanCovers : fallbackCovers;
   const unique = [];
   const seen = new Set();
-  for (const c of bestResult.covers) {
+  for (const c of combined) {
     if (!seen.has(c.url)) {
       seen.add(c.url);
       unique.push(c);
     }
   }
 
-  return { ...bestResult, covers: unique };
+  return { covers: unique, title, author };
+}
+
+async function extractInstagram(parsed) {
+  const attempts = [];
+  if (parsed.id) {
+    const segment = parsed.kind === 'reel' ? 'reel' : parsed.kind === 'tv' ? 'tv' : 'p';
+    attempts.push({
+      url: `https://www.instagram.com/${segment}/${parsed.id}/embed/captioned/`,
+      ua: DESKTOP_CHROME_UA,
+      isCrawlerFetch: false,
+    });
+  }
+  attempts.push({
+    url: parsed.canonicalUrl,
+    ua: DESKTOP_CHROME_UA,
+    isCrawlerFetch: false,
+  });
+  attempts.push({
+    url: parsed.canonicalUrl,
+    ua: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+    isCrawlerFetch: true,
+    onlyIfEmpty: true,
+  });
+
+  return runExtractionAttempts(attempts, 'instagram');
 }
 
 async function extractFacebook(parsed) {
   const attempts = [
     {
       url: parsed.canonicalUrl,
-      ua: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
-    },
-    {
-      url: parsed.canonicalUrl,
-      ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      ua: DESKTOP_CHROME_UA,
+      isCrawlerFetch: false,
+      extraHeaders: {
+        'Sec-Fetch-Mode': 'navigate',
+        'Sec-Fetch-Site': 'none',
+        'Sec-Fetch-Dest': 'document',
+      },
     },
     {
       url: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(parsed.canonicalUrl)}&show_text=false`,
-      ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      ua: DESKTOP_CHROME_UA,
+      isCrawlerFetch: false,
+      extraHeaders: {
+        'Sec-Fetch-Mode': 'navigate',
+      },
+    },
+    {
+      url: parsed.canonicalUrl,
+      ua: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+      isCrawlerFetch: true,
+      onlyIfEmpty: true,
     },
   ];
 
-  let bestResult = { covers: [], title: null, author: null };
-
-  for (const attempt of attempts) {
-    try {
-      const res = await fetchWithTimeout(attempt.url, {
-        headers: {
-          'User-Agent': attempt.ua,
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.9',
-          'Sec-Fetch-Mode': 'navigate',
-        },
-      });
-      if (!res.ok) continue;
-      const html = await res.text();
-      const extracted = extractCoversFromHtml(html, 'facebook');
-      if (extracted.covers.length > 0) {
-        bestResult = {
-          covers: [...bestResult.covers, ...extracted.covers],
-          title: bestResult.title || extracted.title,
-          author: bestResult.author || extracted.author,
-        };
-        if (bestResult.covers.length >= 2) break;
-      }
-    } catch {
-      // Try next strategy
-    }
-  }
-
-  const unique = [];
-  const seen = new Set();
-  for (const c of bestResult.covers) {
-    if (!seen.has(c.url)) {
-      seen.add(c.url);
-      unique.push(c);
-    }
-  }
-
-  return { ...bestResult, covers: unique };
+  return runExtractionAttempts(attempts, 'facebook');
 }
 
 function jsonResponse(payload, status = 200) {
@@ -449,7 +494,7 @@ export default {
       try {
         const imgRes = await fetchWithTimeout(targetUrl.toString(), {
           headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            'User-Agent': DESKTOP_CHROME_UA,
             'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
           },
         }, 12000);
