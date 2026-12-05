@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reels Cover Downloader — vidhak</title>
+  <meta
+    name="description"
+    content="Download high-resolution Facebook Reels and Instagram Reels cover images and video thumbnails in one click. Fast, free, no watermark."
+  />
+  <link rel="stylesheet" href="/t/styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <a href="https://vidhak.com/" class="brand-link" aria-label="Vidhak Home">
+          <span class="brand-mark">V</span>
+          <span class="brand-name">vidhak</span>
+        </a>
+        <span class="beta-pill">Reels Cover Downloader</span>
+      </div>
+      <nav class="topnav" aria-label="Vidhak navigation">
+        <a href="/t/" class="nav-link">All Tools</a>
+        <a href="https://vidhak.com/ai-video-editor/" class="nav-link">AI Video Editor</a>
+        <a href="https://vidhak.com/" class="nav-link">Home</a>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <section class="hero">
+        <div class="platform-badges">
+          <span class="badge badge-ig">Instagram Reels &amp; Posts</span>
+          <span class="badge badge-fb">Facebook Reels &amp; Watch</span>
+          <span class="badge badge-soon">YouTube &amp; TikTok soon</span>
+        </div>
+        <h1>Download Social Video Covers &amp; Thumbnails</h1>
+        <p class="hero-sub">
+          Paste any public Facebook Reel, Facebook Watch, or Instagram Reel link to preview and download its original cover image.
+        </p>
+      </section>
+
+      <section class="extractor-card" aria-label="Cover URL extractor">
+        <form id="extract-form" class="extract-form" novalidate>
+          <div class="input-row">
+            <div class="input-wrap">
+              <span id="detected-badge" class="detected-badge" hidden></span>
+              <input
+                id="url-input"
+                type="url"
+                inputmode="url"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Paste Instagram Reel or Facebook Reel link (e.g. https://www.instagram.com/reel/...)"
+                aria-label="Facebook or Instagram Reel URL"
+                required
+              />
+              <button type="button" id="paste-btn" class="ghost-btn" title="Paste from clipboard">Paste</button>
+              <button type="button" id="clear-btn" class="ghost-btn" title="Clear input" hidden>Clear</button>
+            </div>
+            <button type="submit" id="submit-btn" class="primary-btn">
+              <span class="btn-label">Get Cover</span>
+              <span class="btn-spinner" hidden aria-hidden="true"></span>
+            </button>
+          </div>
+        </form>
+
+        <div class="format-hints">
+          <span class="hint-label">Supported links:</span>
+          <code>instagram.com/reel/...</code>
+          <code>instagram.com/p/...</code>
+          <code>facebook.com/reel/...</code>
+          <code>facebook.com/share/r/...</code>
+          <code>fb.watch/...</code>
+        </div>
+
+        <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
+      </section>
+
+      <section id="results-section" class="results-section" hidden>
+        <div class="results-header">
+          <div>
+            <h2 id="results-title">Extracted Covers</h2>
+            <p id="results-meta" class="results-meta"></p>
+          </div>
+          <span id="results-platform-pill" class="platform-pill"></span>
+        </div>
+        <div id="covers-grid" class="covers-grid"></div>
+      </section>
+
+      <section id="history-section" class="history-section" hidden>
+        <div class="section-header">
+          <h2>Recent Lookups</h2>
+          <button type="button" id="clear-history-btn" class="text-btn">Clear history</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+
+      <section class="info-grid" aria-label="How it works">
+        <article class="info-card">
+          <h3>High-Res Cover Extraction</h3>
+          <p>Fetches the highest-resolution poster and clean cover frame directly from public Facebook and Instagram Reels.</p>
+        </article>
+        <article class="info-card">
+          <h3>CORS-Safe Direct Download</h3>
+          <p>Images are streamed through a same-origin proxy so your browser downloads the clean JPG/PNG file instead of opening a blocked CDN tab.</p>
+        </article>
+        <article class="info-card">
+          <h3>Public Content Only</h3>
+          <p>Works with public Reels, Watch videos, and posts. Private accounts, Stories, or age-gated links require login and cannot be fetched.</p>
+        </article>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>vidhak — Creator Utilities</span>
+      <span>Built for creators · No tracking · No watermarks</span>
+    </footer>
+  </div>
+
+  <script type="module" src="/t/app.js"></script>
+</body>
+</html>
