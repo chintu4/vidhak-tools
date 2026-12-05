@@ -1,0 +1,14 @@
+{
+  "updated": "2026-12-05",
+  "tools": [
+    {
+      "slug": "reels-cover-downloader",
+      "name": "Reels Cover Downloader",
+      "tagline": "Facebook & Instagram Reels covers",
+      "description": "Download clean, high-resolution cover images and thumbnails from public Facebook Reels, Facebook Watch, and Instagram Reels.",
+      "url": "/t/reels-cover-downloader/",
+      "status": "live",
+      "tags": ["Instagram Reels", "Facebook Reels", "No Watermark"]
+    }
+  ]
+}

@@ -3,11 +3,42 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>vidhak — Creator Tools</title>
+  <title>Creator Tools — vidhak</title>
   <meta
     name="description"
     content="Free browser-based creator utilities by vidhak: Facebook & Instagram Reels cover downloader and more."
   />
+  <link rel="canonical" href="https://vidhak.com/t/" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="vidhak" />
+  <meta property="og:title" content="Creator Tools — vidhak" />
+  <meta property="og:description" content="Free browser-based creator utilities by vidhak: Facebook & Instagram Reels cover downloader and more." />
+  <meta property="og:url" content="https://vidhak.com/t/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Creator Tools — vidhak" />
+  <meta name="twitter:description" content="Free browser-based creator utilities by vidhak: Facebook & Instagram Reels cover downloader and more." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "name": "vidhak Creator Tools",
+    "url": "https://vidhak.com/t/",
+    "description": "Free browser-based creator utilities by vidhak.",
+    "mainEntity": {
+      "@type": "ItemList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Reels Cover Downloader",
+          "url": "https://vidhak.com/t/reels-cover-downloader/"
+        }
+      ]
+    }
+  }
+  </script>
   <link rel="stylesheet" href="/t/styles.css" />
 </head>
 <body>
@@ -34,8 +65,8 @@
         </p>
       </section>
 
-      <section class="tools-grid" aria-label="Available tools">
-        <a href="/t/reels-cover-downloader/" class="tool-card tool-card-live">
+      <section id="tools-grid" class="tools-grid" aria-label="Available tools">
+        <a href="/t/reels-cover-downloader/" class="tool-card tool-card-live" data-slug="reels-cover-downloader">
           <div class="tool-card-top">
             <span class="badge badge-ig">Live</span>
             <span class="tool-path">/t/reels-cover-downloader/</span>
@@ -61,8 +92,42 @@
 
     <footer class="footer">
       <span>vidhak — Creator Utilities</span>
-      <span>Built for creators · No tracking · No watermarks</span>
+      <div class="footer-links">
+        <a href="https://vidhak.com/privacy" class="nav-link">Privacy</a>
+        <a href="https://vidhak.com/terms" class="nav-link">Terms</a>
+        <a href="https://vidhak.com/" class="nav-link">vidhak.com</a>
+      </div>
     </footer>
   </div>
+
+  <script>
+    (function () {
+      var grid = document.getElementById('tools-grid');
+      if (!grid) return;
+      fetch('/t/tools.json')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !Array.isArray(data.tools)) return;
+          var soonCard = grid.querySelector('.tool-card-soon');
+          data.tools.forEach(function (tool) {
+            if (!tool || !tool.slug || grid.querySelector('[data-slug="' + tool.slug + '"]')) return;
+            var card = document.createElement('a');
+            card.href = tool.url;
+            card.className = 'tool-card tool-card-live';
+            card.setAttribute('data-slug', tool.slug);
+            card.innerHTML =
+              '<div class="tool-card-top">' +
+                '<span class="badge badge-ig">' + (tool.status === 'live' ? 'Live' : 'Beta') + '</span>' +
+                '<span class="tool-path">' + tool.url + '</span>' +
+              '</div>' +
+              '<h2></h2><p></p><span class="tool-cta">Open tool →</span>';
+            card.querySelector('h2').textContent = tool.name;
+            card.querySelector('p').textContent = tool.description;
+            grid.insertBefore(card, soonCard || null);
+          });
+        })
+        .catch(function () {});
+    })();
+  </script>
 </body>
 </html>
