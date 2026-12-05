@@ -1,0 +1,6 @@
+name = "vidhak-tools-proxy"
+main = "worker/index.js"
+compatibility_date = "2026-12-05"
+
+[vars]
+PAGES_ORIGIN = "https://vidhak-tools.pages.dev"
