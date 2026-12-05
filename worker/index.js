@@ -421,9 +421,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Normalize /t -> /t/
-    if (url.pathname === '/t') {
-      return Response.redirect(`${url.origin}/t/${url.search}`, 301);
+    // Normalize /t and /t/<tool-name> trailing slashes
+    if (url.pathname === '/t' || url.pathname === '/t/reels-cover-downloader') {
+      return Response.redirect(`${url.origin}${url.pathname}/${url.search}`, 301);
     }
 
     // 1. Cover/Thumbnail extraction API
