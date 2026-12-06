@@ -407,6 +407,18 @@ async function extractFacebook(parsed) {
   return runExtractionAttempts(attempts, 'facebook');
 }
 
+
+const GA4_MEASUREMENT_ID = 'G-THL9X0T917';
+const GA4_HEAD_SNIPPET = `<!-- Google tag (gtag.js) --><script async src="https://www.googletagmanager.com/gtag/js?id=${GA4_MEASUREMENT_ID}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA4_MEASUREMENT_ID}');</script>`;
+
+function injectGa4IntoHtml(html) {
+  if (!html || typeof html !== 'string' || html.includes(GA4_MEASUREMENT_ID)) return html;
+  if (/<\/head>/i.test(html)) {
+    return html.replace(/<\/head>/i, `${GA4_HEAD_SNIPPET}</head>`);
+  }
+  return `${GA4_HEAD_SNIPPET}${html}`;
+}
+
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
     status,
@@ -531,6 +543,17 @@ export default {
     target.search = url.search;
 
     const assetRes = await fetch(new Request(target.toString(), request));
+    const ct = (assetRes.headers.get('Content-Type') || '').toLowerCase();
+    if (ct.includes('text/html') && assetRes.status >= 200 && assetRes.status < 300) {
+      const rawHtml = await assetRes.text();
+      const injectedHtml = injectGa4IntoHtml(rawHtml);
+      const hdrs = new Headers(assetRes.headers);
+      hdrs.delete('Content-Length');
+      return new Response(injectedHtml, {
+        status: assetRes.status,
+        headers: hdrs,
+      });
+    }
     return new Response(assetRes.body, {
       status: assetRes.status,
       headers: assetRes.headers,
